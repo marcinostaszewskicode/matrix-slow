@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Matrix Słów</title>
+<meta name="claude:search" content="Polska gra przeglądarkowa dla uczniów klasy 1 uczących się czytać. Dziecko układa litery w słowa, a potem słowa w zdania, przesuwając je po kratce klawiaturą albo myszką. Zielony wygląd w stylu Matrixa, 40 poziomów z gwiazdkami.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0b4a22;--cell:#0f5c2c;--glow:#2fa65a;--line:#000;--g:#6dff9a;--b:#6db8ff;--r:#ff6d6d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#eaffea;font-family:"Courier New",monospace;font-weight:bold;overflow-x:hidden}
+#rain{position:fixed;inset:0;z-index:0}
+.screen{position:relative;z-index:1;display:none;min-height:100%;padding:16px}
+.screen.on{display:flex;flex-direction:column;align-items:center}
+h1{font-size:clamp(34px,6vw,64px);margin:6px 0 4px;letter-spacing:.08em;color:var(--g);text-shadow:0 0 18px #2f9}
+.sub{margin:0 0 6px;font-size:20px}
+.leg{margin:0 0 14px;font-size:16px}
+.leg .g{color:var(--g)}.leg .b{color:var(--b)}.leg .r{color:var(--r)}
+#tiles{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;width:100%;max-width:1200px}
+.tile-l{position:relative;border:2px solid #000;border-radius:12px;background:linear-gradient(160deg,#1d5a33,#0a2a16);color:inherit;font:inherit;padding:8px 4px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-height:104px}
+.tile-l:hover,.tile-l:focus-visible{outline:none;filter:brightness(1.35);box-shadow:0 0 14px var(--g)}
+.tile-l .g{font-size:30px;color:var(--g);line-height:1.1}
+.tile-l .b{font-size:18px;color:var(--b)}
+.tile-l .r{font-size:18px;color:var(--r)}
+.tile-l .m{position:absolute;top:3px;right:5px;font-size:12px;font-style:normal;opacity:.8}
+.tile-l .st{margin-top:auto;font-size:18px;color:gold;letter-spacing:2px;min-height:22px}
+@media(max-width:800px){#tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#bar{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:22px;margin-bottom:6px}
+#bar button{font:inherit;font-size:24px;background:#0a2a16;color:#eaffea;border:2px solid #000;border-radius:10px;padding:2px 12px;cursor:pointer}
+#mode{font-size:40px}
+#grid{display:grid;gap:3px;background:var(--line);border:3px solid var(--line);margin:auto 0}
+.cell{position:relative;background:var(--cell)}
+.cell.cur{background:var(--glow);box-shadow:inset 0 0 28px 8px rgba(190,255,210,.75)}
+.tile{position:absolute;inset:6px;display:flex;align-items:center;justify-content:center;border-radius:16px;border:2px solid rgba(190,255,210,.4);background:linear-gradient(160deg,#235c36,#0b2a17);user-select:none;transition:transform .08s,filter .08s}
+.tile[draggable=true]{cursor:grab}
+.tile.lift{filter:brightness(1.7);transform:translate(-4px,-7px);box-shadow:9px 14px 14px rgba(0,0,0,.6);z-index:2}
+#toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:5;background:#062712;border:3px solid var(--g);border-radius:16px;padding:12px 28px;font-size:clamp(22px,4vw,38px);color:var(--g);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+#sum h2{font-size:clamp(30px,5vw,54px);color:var(--g);margin:8vh 0 10px}
+#stars{display:flex;gap:14px;font-size:clamp(70px,16vw,140px);line-height:1}
+.s1{color:gold;text-shadow:0 0 22px gold}.s0{color:#1f6b3a}
+.btns{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap;justify-content:center}
+.btns button{font:inherit;font-size:24px;background:linear-gradient(160deg,#235c36,#0b2a17);color:#eaffea;border:2px solid #000;border-radius:14px;padding:12px 26px;cursor:pointer}
+.btns button:hover,.btns button:focus-visible{outline:none;filter:brightness(1.4);box-shadow:0 0 14px var(--g)}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+
+<div id="menu" class="screen on">
+  <h1>MATRIX SŁÓW</h1>
+  <p class="sub">Poukładaj litery i słowa w dobrej kolejności.</p>
+  <p class="leg"><span class="g">litery</span> &nbsp; <span class="b">słowa</span> &nbsp; <span class="r">zdania</span></p>
+  <div id="tiles"></div>
+</div>
+
+<div id="game" class="screen">
+  <div id="bar"><button id="back" title="Menu (Esc)">⬅</button><span id="lvl"></span><span id="mode"></span></div>
+  <div id="grid"></div>
+  <div class="btns" id="mouseBtn" style="margin-top:12px"><button id="chk">✔ Sprawdź</button></div>
+</div>
+
+<div id="sum" class="screen">
+  <h2>Brawo!</h2>
+  <div id="stars"></div>
+  <div class="btns" id="sumBtns"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   DANE — tu łatwo poprawiać słowa i zdania. Wystarczy dopisać/usunąć
+   pozycję w cudzysłowie. Gra sama liczy długość (liter) i dobiera
+   słowa/zdania do poziomu. Zdania: kropka na końcu, słowa oddzielone spacją.
+   ===================================================================== */
+const WORDS = [
+  "ma","to","tu","ty","on","my",
+  "dom","kot","las","lis","ser","sok","rak",
+  "mama","tata","kura","noga","woda","koza","ręka",
+  "rower","mleko","piłka","lalka","kasza",
+  "szkoła","jabłko","zeszyt","banany",
+  "kapusta","pomidor","kanapka","dzwonek",
+  "samochód","krokodyl","piosenka","bałwanek",
+  "wiewiórka","czekolada","marchewka",
+  "pomarańcza","nauczyciel","zwierzątko",
+  "przedszkole","dziewczynka","kolorowanka"
+];
+const SENTENCES = [
+  "Ala ma kota.","Ola ma psa.","Tata ma auto.","Mama ma kota.","Lubię lody.",
+  "Mam psa i kota.","Ola lubi kota.","Kot pije mleko.","Ala ma duży dom.","To jest mój kot.",
+  "Ola lubi ciasto.","To jest nasz dom.","Ala ma psa i kota.","Zimą pada śnieg.",
+  "Mama gotuje zupę.","Ala ma nowy rower.","Tata czyta gazetę.","Pies biega po łące.",
+  "Mój brat gra w piłkę.","Ala ma żółtą kurtkę.","Ola i Ala jedzą jabłko.",
+  "W domu mieszka mały kot.","Ala i Ola idą do szkoły.","Dziś jest piękny dzień.","Za oknem świeci słońce.",
+  "Mam brata i małą siostrę.","Dzieci bawią się na placu.","Latem jedziemy nad morze.",
+  "Mama kupiła chleb i masło.","Na podwórku bawią się dzieci.","Słoneczko świeci na niebie.",
+  "Mój pies lubi długie spacery.","Wieczorem czytam bajkę mamie.","Tata jedzie do pracy autobusem.",
+  "Kotek śpi na miękkiej poduszce.","Jestem uczniem pierwszej klasy.","Ala czyta ciekawą książkę.",
+  "Rano jem śniadanie i piję mleko.","Po lekcjach idę z kolegą na boisko.","Dziś w szkole mamy lekcję czytania.",
+  "Kasia ma w plecaku zeszyt i książkę.","Bartek lubi grać w piłkę z kolegami.",
+  "Mama piecze ciasto dla całej rodziny.","Wiosną na łące kwitną kolorowe kwiaty."
+];
+const MESSAGES = ["Spróbuj jeszcze raz","Prawie dobrze","Niezupełnie","Jeszcze raz!","Blisko!","Popatrz jeszcze raz","Coś się nie zgadza","Spróbuj inaczej"];
+const COLORS = ["#ffe66d","#6de3ff","#ff9ec4","#ffb36b"];   // kolory kolejnych zdań
+const RAIN = true;                                         // false = bez deszczu liter w tle
+/* ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const clen = s => s.replace(/[^\p{L}]/gu, "").length;
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const modeOf = L => Math.floor((L - 1) / 2) % 2 === 0 ? "key" : "mouse";
+const ICON = { key: "⌨️", mouse: "🖱️" };
+
+let stars = {};
+try { stars = JSON.parse(localStorage.getItem("matrixSlow") || "{}"); } catch (e) {}
+const saveStars = () => { try { localStorage.setItem("matrixSlow", JSON.stringify(stars)); } catch (e) {} };
+
+let cur = {}, screen = "menu", drag = null, sample = {};
+
+function show(id) { screen = id; document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
+
+function sentCands(L) {
+  let c = SENTENCES.filter(s => Math.abs(clen(s) - L) <= 1);
+  if (c.length < 2) c = [...SENTENCES].sort((a, b) => Math.abs(clen(a) - L) - Math.abs(clen(b) - L)).slice(0, 3);
+  return c;
+}
+function compose(L) {
+  const k = L <= 33 ? 2 : 3, pool = SENTENCES.filter(s => clen(s) <= 20);
+  let best = null, bd = 99;
+  for (let i = 0; i < 500; i++) {
+    const pick = shuffle([...pool]).slice(0, k), d = Math.abs(pick.reduce((a, s) => a + clen(s), 0) - L);
+    if (d < bd) { bd = d; best = pick; if (d <= 1) break; }
+  }
+  return best;
+}
+function makeTargets(L) {
+  if (L <= 10) { const p = WORDS.filter(w => clen(w) === L + 1); return [[...rnd(p)]]; }
+  if (L <= 30) return [rnd(sentCands(L)).split(" ")];
+  return compose(L).map(s => s.split(" "));
+}
+
+function menu() {
+  show("menu");
+  const t = $("#tiles"); t.innerHTML = "";
+  for (let L = 1; L <= 40; L++) {
+    let g = L <= 10 ? L + 1 : L, b = "", r = "";
+    if (L > 10 && L <= 30) b = sentCands(L)[0].split(" ").length;
+    if (L > 30) { const s = sample[L] || (sample[L] = compose(L)); b = s.join(" ").split(" ").length; r = s.length; }
+    const n = stars[L] || 0;
+    const el = document.createElement("button");
+    el.className = "tile-l";
+    el.innerHTML = `<i class="m">${ICON[modeOf(L)]}</i><span class="g">${g}</span>${b ? `<span class="b">${b}</span>` : ""}${r ? `<span class="r">${r}</span>` : ""}<span class="st">${"★".repeat(n)}</span>`;
+    el.onclick = () => start(L);
+    t.appendChild(el);
+  }
+}
+
+function start(L) {
+  cur = { L, targets: makeTargets(L), errors: 0, mode: modeOf(L), pos: 0, held: false };
+  const items = [];
+  cur.targets.forEach((t, si) => t.forEach(x => items.push({ t: x, s: si })));
+  cur.multi = cur.targets.length > 1;
+  cur.cols = Math.max(3, ...cur.targets.map(t => t.length));
+  cur.rows = Math.max(3, cur.targets.length + 2);
+  const n = cur.cols * cur.rows;
+  do {
+    const cells = shuffle([...Array(n).keys()]);
+    cur.grid = Array(n).fill(null);
+    items.forEach((it, i) => cur.grid[cells[i]] = it);
+  } while (solved());
+  show("game"); render();
+}
+
+function solved() {
+  const used = new Set();
+  return cur.targets.every(t => {
+    for (let r = 0; r < cur.rows; r++) {
+      if (used.has(r)) continue;
+      let ok = true;
+      for (let c = 0; c < t.length; c++) { const p = cur.grid[r * cur.cols + c]; if (!p || p.t !== t[c]) { ok = false; break; } }
+      if (ok) { used.add(r); return true; }
+    }
+    return false;
+  });
+}
+
+function render() {
+  if (screen !== "game") return;
+  const g = $("#grid"), W = Math.min(innerWidth - 32, 1400), H = innerHeight - 190;
+  const cw = Math.min(W / cur.cols, 240), ch = Math.min(H / cur.rows, 150);
+  g.style.gridTemplateColumns = `repeat(${cur.cols},${cw}px)`;
+  g.style.gridAutoRows = ch + "px";
+  const maxc = Math.max(...cur.grid.filter(Boolean).map(p => p.t.length));
+  const fs = Math.max(12, Math.min(ch * .55, cw * .85 / maxc / .62));
+  g.innerHTML = "";
+  cur.grid.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "cell" + (cur.mode === "key" && !cur.held && i === cur.pos ? " cur" : "");
+    if (p) {
+      const t = document.createElement("div");
+      t.className = "tile" + (cur.held && i === cur.pos ? " lift" : "");
+      t.textContent = p.t; t.style.fontSize = fs + "px";
+      t.style.color = cur.multi ? COLORS[p.s % COLORS.length] : "#eaffea";
+      if (cur.mode === "mouse") { t.draggable = true; t.ondragstart = e => { drag = i; e.dataTransfer.setData("text", "x"); }; }
+      d.appendChild(t);
+    }
+    d.ondragover = e => e.preventDefault();
+    d.ondrop = e => { e.preventDefault(); if (cur.mode === "mouse" && drag != null) { swap(drag, i); drag = null; render(); } };
+    g.appendChild(d);
+  });
+  $("#mode").textContent = ICON[cur.mode];
+  $("#lvl").textContent = "Poziom " + cur.L;
+  $("#mouseBtn").style.display = cur.mode === "mouse" ? "flex" : "none";
+}
+
+const swap = (a, b) => { [cur.grid[a], cur.grid[b]] = [cur.grid[b], cur.grid[a]]; };
+function move(dx, dy) {
+  const c = cur.pos % cur.cols, r = Math.floor(cur.pos / cur.cols), nc = c + dx, nr = r + dy;
+  if (nc < 0 || nc >= cur.cols || nr < 0 || nr >= cur.rows) return;
+  const np = nr * cur.cols + nc;
+  if (cur.held) swap(cur.pos, np);
+  cur.pos = np; render();
+}
+
+let tt;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 1500); }
+
+function check() {
+  cur.held = false;
+  if (solved()) return finish();
+  cur.errors++; toast(rnd(MESSAGES)); render();
+}
+
+function finish() {
+  const n = cur.errors === 0 ? 3 : cur.errors <= 2 ? 2 : 1;
+  stars[cur.L] = Math.max(stars[cur.L] || 0, n); saveStars();
+  $("#stars").innerHTML = [1, 2, 3].map(i => `<span class="${i <= n ? "s1" : "s0"}">★</span>`).join("");
+  const nb = $("#sumBtns"); nb.innerHTML = "";
+  const add = (txt, fn) => { const b = document.createElement("button"); b.textContent = txt; b.onclick = fn; nb.appendChild(b); return b; };
+  const nxt = cur.L < 40 ? add("Dalej ▶", () => start(cur.L + 1)) : null;
+  add("Jeszcze raz ↻", () => start(cur.L)); add("Menu", menu);
+  cur.sumAt = Date.now(); cur.next = cur.L < 40;
+  show("sum"); (nxt || nb.firstChild).focus();
+}
+
+addEventListener("keydown", e => {
+  if (screen === "sum") { if (e.key === "Escape") menu(); return; }
+  if (screen !== "game") return;
+  const k = e.code;
+  if (k === "Escape") return menu();
+  if (k === "Enter") { e.preventDefault(); if (!e.repeat) check(); return; }
+  if (cur.mode !== "key") return;
+  const dir = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }[k];
+  if (dir) { e.preventDefault(); move(...dir); }
+  else if (k === "Space") {
+    e.preventDefault();
+    if (cur.held) cur.held = false; else if (cur.grid[cur.pos]) cur.held = true;
+    render();
+  }
+});
+$("#back").onclick = menu;
+$("#chk").onclick = check;
+addEventListener("resize", render);
+
+/* deszcz liter w tle */
+const cv = $("#rain"), cx = cv.getContext("2d"); let drops = [];
+function rs() { cv.width = innerWidth; cv.height = innerHeight; drops = Array.from({ length: Math.ceil(cv.width / 18) }, () => Math.random() * cv.height / 18); }
+rs(); addEventListener("resize", rs);
+if (RAIN && !matchMedia("(prefers-reduced-motion:reduce)").matches) setInterval(() => {
+  cx.fillStyle = "rgba(11,74,34,.14)"; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = "rgba(120,255,160,.22)"; cx.font = "16px monospace";
+  drops.forEach((y, i) => { cx.fillText(String.fromCharCode(0x30A0 + Math.random() * 96), i * 18, y * 18); drops[i] = y * 18 > cv.height && Math.random() > .97 ? 0 : y + 1; });
+}, 90);
+
+menu();
+</script>
+</body>
+</html>
